@@ -1,0 +1,13 @@
+.idea/
+.vscode/
+.venv/
+venv/
+.work/
+__pycache__/
+*.py[cod]
+.env*
+*.token
+settings.json
+settings.tmp
+~$*
+.ipynb_checkpoints/
