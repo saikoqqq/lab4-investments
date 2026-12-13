@@ -3,7 +3,7 @@
 import json
 from pathlib import Path
 
-from market import BOARDS
+from market import SECTIONS
 
 FILE = Path(__file__).with_name("settings.json")
 
@@ -17,7 +17,7 @@ def load_settings(path: Path = FILE) -> dict[str, str]:
     except (OSError, ValueError) as error:
         raise ValueError("Не удалось прочитать настройки.") from error
     if not isinstance(data, dict) or not all(
-        isinstance(value, str) and value in BOARDS for value in data.values()
+        isinstance(value, str) and value in SECTIONS for value in data.values()
     ):
         raise ValueError("Проверьте содержимое settings.json.")
     return data

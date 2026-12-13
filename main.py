@@ -4,15 +4,40 @@ import asyncio
 import os
 import sys
 from getpass import getpass
+from html import escape
 
-from telegram import ReplyKeyboardMarkup, Update
+from telegram import KeyboardButton, ReplyKeyboardMarkup, Update
 from telegram.error import TelegramError
 from telegram.ext import Application, ContextTypes, MessageHandler, filters
 
-from market import BOARDS, get_card
+from market import SECTIONS, get_card
 from settings import load_settings, save_settings
 
-EXAMPLES = {"Акции": ["SBER", "TATN"], "Индексы": ["IMOEX", "MOEX10"]}
+EXAMPLES = {
+    "Акции": ["SBER", "TATN", "GAZP"],
+    "Индексы": ["IMOEX", "MOEX10", "MOEXOG"],
+    "Nasdaq": ["AAPL", "MSFT", "NVDA"],
+    "NYSE": ["KO", "JPM", "DIS"]
+}
+LABELS = {"Акции": "Мосбиржа · Акции", "Индексы": "Мосбиржа · Индексы"}
+
+
+def keyboard(category: str) -> ReplyKeyboardMarkup:
+    """Выделяет текущий раздел и подставляет примеры тикеров."""
+    buttons = []
+    for name in SECTIONS:
+        label = LABELS.get(name, name)
+        if name == category:
+            buttons.append(KeyboardButton("✓ " + label, style="primary"))
+        else:
+            buttons.append(KeyboardButton(label))
+    codes = [KeyboardButton(code, style="success")
+             for code in EXAMPLES[category]]
+    return ReplyKeyboardMarkup(
+        [buttons[:2], buttons[2:], codes, ["Помощь"]],
+        resize_keyboard=True,
+        input_field_placeholder=f"Введите тикер · {EXAMPLES[category][0]}"
+    )
 
 
 def answer(user: str, text: str) -> tuple[str, str]:
@@ -21,17 +46,20 @@ def answer(user: str, text: str) -> tuple[str, str]:
     try:
         settings = load_settings()
         category = settings.get(user, category)
-        text = text.strip()
-        if text in BOARDS:
+        text = text.strip().removeprefix("✓ ").removeprefix("Мосбиржа · ")
+        if text in SECTIONS:
             settings[user] = text
             save_settings(settings)
             category = text
         elif text not in ("/start", "/help", "Помощь"):
             return get_card(category, text), category
         example = EXAMPLES[category][0]
-        message = (f"Раздел «{category}». Выберите кнопку или введите "
-                   f"тикер, например {example}.\n"
-                   "Бот запомнит выбранный раздел.")
+        title = LABELS.get(category, category)
+        message = (f"{title}\nВыберите тикер или напишите его в чат.\n"
+                   f"Например, {example}.")
+        if text in ("/help", "Помощь"):
+            message += ("\n\nСиним выделен ваш раздел, зелёным — "
+                        "примеры. Бот запоминает выбранную площадку.")
         return message, category
     except ValueError as error:
         return str(error), category
@@ -48,10 +76,10 @@ async def reply(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         return
     text, category = await asyncio.to_thread(answer, str(user.id),
                                              message.text)
-    keyboard = ReplyKeyboardMarkup(
-        [list(BOARDS), EXAMPLES[category], ["Помощь"]], resize_keyboard=True
-    )
-    await message.reply_text(text, reply_markup=keyboard)
+    title, separator, body = text.partition("\n")
+    output = f"<b>{escape(title)}</b>{separator}{escape(body)}"
+    await message.reply_text(output, parse_mode="HTML",
+                             reply_markup=keyboard(category))
 
 
 async def show_error(update: object,

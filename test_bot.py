@@ -8,7 +8,7 @@ from tempfile import TemporaryDirectory
 from unittest.mock import AsyncMock, Mock, patch
 
 from main import answer, reply
-from market import check_code, format_card, get_card
+from market import check_code, format_card, format_us, get_card
 from settings import load_settings, save_settings
 
 
@@ -30,9 +30,9 @@ class MarketTest(unittest.TestCase):
 
     def test_code(self) -> None:
         """Проверяет регистр, пробелы и границы длины."""
-        for code in [" ab ", "MOEX10", "x" * 12]:
+        for code in ["a", " ab ", "MOEX10", "x" * 12]:
             self.assertEqual(check_code(code), code.strip().upper())
-        for code in ["", "я", "СБЕР", "a", "a/b", "x" * 13]:
+        for code in ["", "я", "СБЕР", "a/b", "x" * 13]:
             with self.assertRaises(ValueError):
                 check_code(code)
 
@@ -51,6 +51,21 @@ class MarketTest(unittest.TestCase):
         card = format_card(self.data, "Индексы")
         self.assertIn("3100.00 п.", card)
         self.assertNotIn("лот", card)
+
+    def test_us(self) -> None:
+        """Проверяет цену, биржу и тип инструмента."""
+        item = {"exchangeName": "NMS", "symbol": "AAPL",
+                "instrumentType": "EQUITY", "currency": "USD",
+                "regularMarketPrice": 210, "regularMarketTime": 1700000000}
+        data = {"chart": {"result": [{"meta": item}]}}
+        self.assertIn("210.00 USD", format_us(data, "Nasdaq"))
+        with self.assertRaisesRegex(ValueError, "Смените"):
+            format_us(data, "NYSE")
+        item["exchangeName"] = "NYQ"
+        self.assertIn("NYSE", format_us(data, "NYSE"))
+        item["instrumentType"] = "ETF"
+        with self.assertRaises(ValueError):
+            format_us(data, "NYSE")
 
     def test_empty(self) -> None:
         """Различает отсутствие цены и неизвестный код."""
@@ -95,7 +110,7 @@ class SettingsTest(unittest.TestCase):
         data = {}
         with patch("main.load_settings", return_value=data):
             with patch("main.save_settings") as save:
-                answer("1", "Индексы")
+                answer("1", "✓ Мосбиржа · Индексы")
                 save.assert_called_once_with({"1": "Индексы"})
                 self.assertEqual(answer("1", "/start")[1], "Индексы")
                 self.assertEqual(answer("2", "/help")[1], "Акции")
@@ -115,7 +130,7 @@ class DialogTest(unittest.IsolatedAsyncioTestCase):
         with patch("main.load_settings", return_value={"42": "Индексы"}):
             await reply(update, Mock())
         keyboard = message.reply_text.call_args.kwargs["reply_markup"]
-        self.assertEqual(keyboard.keyboard[1][0].text, "IMOEX")
+        self.assertEqual(keyboard.keyboard[2][0].text, "IMOEX")
         message.text = None
         await reply(update, Mock())
         self.assertIn("текстом", message.reply_text.call_args.args[0])
