@@ -1,7 +1,9 @@
-"""Справочный Telegram-бот. Запуск после задания BOT_TOKEN: python main.py."""
+"""Справочный Telegram-бот. Запуск: python main.py."""
 
 import asyncio
 import os
+import sys
+from getpass import getpass
 
 from telegram import ReplyKeyboardMarkup, Update
 from telegram.error import TelegramError
@@ -61,6 +63,11 @@ async def show_error(update: object,
 def main() -> None:
     """Запускает получение сообщений из Telegram."""
     token = os.getenv("BOT_TOKEN", "").strip()
+    if not token and sys.stdin.isatty():
+        try:
+            token = getpass("Введите токен от BotFather: ").strip()
+        except (KeyboardInterrupt, EOFError):
+            return
     if not token:
         print("Задайте токен бота в переменной окружения BOT_TOKEN.")
         return
