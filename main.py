@@ -10,7 +10,7 @@ from telegram.ext import Application, ContextTypes, MessageHandler, filters
 from market import BOARDS, get_card
 from settings import load_settings, save_settings
 
-EXAMPLES = {"Акции": ["SBER", "TATN"], "Индексы": ["IMOEX", "RTSI"]}
+EXAMPLES = {"Акции": ["SBER", "TATN"], "Индексы": ["IMOEX", "MOEX10"]}
 
 
 def answer(user: str, text: str) -> tuple[str, str]:
