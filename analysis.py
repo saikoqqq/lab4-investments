@@ -14,7 +14,8 @@ FIELDS = ["open", "high", "low", "close", "value", "volume"]
 def prepare(data: pd.DataFrame) -> pd.DataFrame:
     """Отбирает корректные дневные свечи и вычисляет размах в процентах."""
     frame = data[["begin"] + FIELDS].copy()
-    frame["date"] = pd.to_datetime(frame.pop("begin"), errors="coerce")
+    frame["date"] = pd.to_datetime(frame.pop("begin"), format="ISO8601",
+                                   errors="coerce")
     for field in FIELDS:
         frame[field] = pd.to_numeric(frame[field], errors="coerce")
     frame = frame.replace([np.inf, -np.inf], np.nan).dropna()
